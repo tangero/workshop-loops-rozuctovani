@@ -8,23 +8,27 @@
 
 - happy-dom v devDependencies; qrcode-generator 2.0.4 v src/ui/vendor/qrcode.js + LICENSE (vendor bez toFixed/parseFloat/Math.round).
 - src/ui/app.js (createApp), src/ui/main.js, src/ui/styles.css, index.html, sw.js (precache + stale-while-revalidate, včetně src/splitBill.js).
-- tests/ui/app.test.js (11 testů: všech 6 scénářů z bodu 10 + uložení/Nový účet, poškozený Bill, položka bez lidí, sw.js precache, grep toFixed/parseFloat), tests/ui/fakeApi.js (falešné api).
-- Kouřový test v headless Chrome (390×844) na kopii stromu ve scratchpadu, kde src/splitBill.js = falešné api (ne skutečná logika): 4 obrazovky prošly, fokus i text v poli „Zaplatíme celkem“ při psaní zůstávají (pole se při fokusu v režimu Bez/Procento celé označí), „Spropitné: 111,00 Kč · 8,6 %“, 2 vykreslené QR; po registraci SW zastaven server a reload: appka naběhla offline, účet obnovený, 2 QR; chyby v konzoli: žádné.
+- tests/ui/app.test.js (11 testů), tests/ui/fakeApi.js (falešné api).
+- Větev demo/splitbill sloučená do demo/ui (merge commit bez konfliktů, logika ze splitbill, UI z ui).
+- Ověření v headless Chrome (Playwright, kanál chrome) se SKUTEČNOU logikou src/splitBill.js, případ „Sleva“ z kap. 6:
+  Anna (plátce), Bára, Cyril; účet CZ6508000000192000145399; položky Svíčková 289 (A), Sýr 245 (B), Burger 279 (C), Pivo 118 (C), Kofola 49 (B), Víno 230 (A×2, B×1), Hranolky 79 (A, B, C); sleva 200 Kč; 10 %.
+  - Obrazovka 2: „Součet: 1 289,00 Kč“, „Po slevě: 1 089,00 Kč“.
+  - Obrazovka 3: „Spropitné: 108,90 Kč“, pole Zaplatíme celkem „1 197,90“.
+  - Obrazovka 4: Bára → Anna 368,94 Kč, Cyril → Anna 393,42 Kč, „Anna platí kartou. Podíl pro informaci: 435,54 Kč“, Celkem k zaplacení 1 197,90 Kč; u obou karet vykreslený QR (SVG 260×260), payload `SPD*1.0*ACC:CZ6508000000192000145399*AM:368.94|393.42*CC:CZK*MSG:Utrata 17.12.2026`; rozpad Báry sedí na 368,94 Kč.
+  - Šířka 390 px i 1280 px: žádné horizontální přetečení na žádné ze 4 obrazovek; konzole bez chyb a varování, žádné neúspěšné požadavky.
 
 ## Poslední běh testů
 
-`npx vitest run tests/ui`: Test Files 1 passed (1), Tests 11 passed (11), 0 skipped.
-`grep -nE "toFixed|parseFloat" src/ui/*.js`: nic.
-`npm test` jsem nespouštěl: podle briefu tu padá kvůli chybějícímu src/splitBill.js.
+Po sloučení: `npm test`: Test Files 5 passed (5), Tests 174 passed (174). Typová kontrola z CLAUDE.md: bez chyb (exit 0).
 
 ## Co padá a proč
 
-- nic v rozsahu této větve.
+- nic.
 
 ## Další krok
 
-- Orchestrátor: sloučit s demo/splitbill, `npm test`, prohlížeč s příkladem „Sleva“ z kap. 6 (435,54 / 368,94 / 393,42 Kč) se skutečnou logikou, reviewer.
+- Orchestrátor: reviewer, pak draft PR (nemergovat).
 
 ## Pokusy o aktuální krok
 
-1 / 3 (krok hotový)
+1 / 3 (krok hotový, opravy v UI nebyly potřeba)
