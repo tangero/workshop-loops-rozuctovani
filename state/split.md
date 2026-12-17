@@ -1,26 +1,24 @@
 # Stav smyčky: split
 
-Tento soubor přepisuje smyčka po každém kroku. Je to paměť, která přežije přestávku i kompaktaci kontextu.
-
 ## Úkol
 
-(odkaz na brief v `.tasks/`)
+`.tasks/demo-splitbill.md` (větev `demo/splitbill`)
 
 ## Hotovo
 
-- nic
+- Krok 1: `parseAmount`, `formatCzk`, `toIban`, `spdPayload` v `src/splitBill.js`.
 
 ## Poslední běh testů
 
-(reálný souhrn `npm test`: počet passed / failed)
+`npx vitest run tests/input-output.test.ts`: 65 passed, 0 failed.
 
 ## Co padá a proč
 
--
+- `tests/edge-cases.test.ts` a `tests/invariants.test.ts`: `computeBill` zatím neexistuje.
 
 ## Další krok
 
--
+- Krok 2: kontroly vstupu v `computeBill`.
 
 ## Pokusy o aktuální krok
 
