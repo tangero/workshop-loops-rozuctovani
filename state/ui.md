@@ -19,9 +19,11 @@
 
 - Kolo 3 review (REJECT): název položky zkracován na 40 znaků po znacích (ne UTF-16), bez `maxlength`, zkrácení i při načtení z úložiště. Ostatní nálezy (kontrakt, KONTRAKT rozhodnutí v testech, DOM háčky v tests/ui, seed fast-check) zapsány do „Rozpory po kole 3 review“ v briefu.
 
+- Kolo 4 review (REJECT, body 7 a 8 + výhrada k fakeApi): přidán `tests/ui/sleva.test.js`, UI se skutečným `src/splitBill.js` a jen hodnotami ze specu (kap. 6 „Sleva“ 435,54 / 368,94 / 393,42 Kč, QR s AM:368.94 a AM:393.42; kap. 1.4 hláška s 1 089,00 Kč; kap. 6 „Sleva a Celkem“ T = 11,00 Kč). Existující testy, kontrakt, spec beze změny. Body 7, 8 a 9 zapsány do „Rozpory po kole 4 review“ v briefu.
+
 ## Poslední běh testů
 
-Po opravě kola 3: `npm test`: Test Files 5 passed (5), Tests 174 passed (174). Typová kontrola z CLAUDE.md: exit 0. `grep -nE "toFixed|parseFloat" src/ui/*.js`: nic.
+Po kole 4: `npm test`: Test Files 6 passed (6), Tests 176 passed (176). Typová kontrola z CLAUDE.md: exit 0. `grep -nE "toFixed|parseFloat" src/ui/*.js`: nic.
 
 ## Co padá a proč
 
@@ -29,8 +31,8 @@ Po opravě kola 3: `npm test`: Test Files 5 passed (5), Tests 174 passed (174). 
 
 ## Další krok
 
-- Orchestrátor: rozhodnout Rozpory kola 3 (mimo rozsah větve: spec, kontrakt, testy), znovu reviewer, pak draft PR (nemergovat).
+- Orchestrátor/uživatel: rozhodnout Rozpory kola 4 (kontrakt, KONTRAKT rozhodnutí v předem psaných testech, extras.test.ts ve větvi splitbill, seed fast-check). Bez změny spec/testů/kontraktu reviewer body 7 a 8 znovu zamítne. Pak reviewer a draft PR (nemergovat).
 
 ## Pokusy o aktuální krok
 
-Oprava po review: 1 / 3 (zbylé nálezy nejdou opravit kódem UI, čekají na rozhodnutí)
+Oprava po review: 2 / 3 (co šlo kódem a testy UI, hotovo; zbytek čeká na rozhodnutí mimo větev)
