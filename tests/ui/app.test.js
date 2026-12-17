@@ -98,6 +98,8 @@ describe("UI appky", () => {
     // předvybraný je ten, koho uživatel naposledy přidal k předchozí položce
     const pressed = [...lastItem().querySelectorAll('button.chip[aria-pressed="true"]')].map((b) => b.textContent);
     expect(pressed).toEqual(["Bára"]);
+    // nová položka bez ceny průběžný součet neschová
+    expect(text()).toContain("Součet: 1 000,00 Kč");
     type(lastItem().querySelector(".item-price"), "289");
     lastItem().querySelector("button.chip.all").click();
     expect(lastItem().querySelectorAll('button.chip[aria-pressed="true"]')).toHaveLength(3);

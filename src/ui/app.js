@@ -211,8 +211,10 @@ export function createApp(root, api, storage, options = {}) {
       discount,
       tip: { mode: "none" },
     });
-    let items = bill.items.map((it) => ({ id: it.id, price: it.price, weights: { [P]: 1 } }));
-    let complete = true;
+    let items = bill.items
+      .filter((it) => Number.isInteger(it.price) && it.price > 0)
+      .map((it) => ({ id: it.id, price: it.price, weights: { [P]: 1 } }));
+    let complete = items.length === bill.items.length;
     if (!items.length) return { subtotal: null, base: null, complete: false };
     let r = safeCompute(mk(items, 0));
     if (!r.ok) {
@@ -860,6 +862,16 @@ export function createApp(root, api, storage, options = {}) {
           autocomplete: "off",
           placeholder: "0,00",
           value: totalValue,
+          // V režimech Bez a Procento pole ukazuje P; první psaní ho celé přepíše.
+          onfocus: (ev) => {
+            if (bill.tip.mode !== "total") {
+              try {
+                ev.target.select();
+              } catch {
+                // nic
+              }
+            }
+          },
           oninput: (ev) => {
             ui.totalText = ev.target.value;
             const p = parse(ui.totalText);
