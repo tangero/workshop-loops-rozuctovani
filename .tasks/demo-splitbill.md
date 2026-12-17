@@ -54,7 +54,19 @@ Postupuj po krocích. Po každém kroku spusť uvedené testy a pokračuj, až k
 
 ## Rozpory
 
-Žádný test neodporuje specu. Rozhodnutí tam, kde spec ani brief nic neříkají:
+### Nálezy reviewera (REJECT, kolo 1), které kódem opravit nejde
+
+Implementace projde všemi testy. Všechny blokující nálezy se týkají testů nebo specu, ne `src/splitBill.js`. Podle pravidel briefu testy, `tests/helpers/` ani spec neměním. Rozhodnout musí vlastník.
+
+- **Bod 3, `tests/invariants.test.ts` (z `main`):** I10 jen přeformulovává referenční výpočet (ř. 230–242). I11 připouští D' = D (ř. 250). Varianta „Celkem“ zahazuje zhruba polovinu vzorků a tvrdí víc, než I11 ve specu říká (ř. 263–280). Oprava patří do testu na `main`. Implementace projde i přísnější verzí, protože počítá přesně podle kap. 1.
+- **Bod 3, `tests/helpers/arbitraries.ts` (z `main`):** generátor má `maxItems` 40, spec připouští 100 položek. Do `tests/helpers/` brief sahat nedovoluje. Výpočet v BigInt nemá na počtu položek žádnou mez.
+- **Bod 8, `tests/input-output.test.ts` (z `main`), ř. 26, 51, 72, 113:** testy předepisují chování, které spec nezapisuje: nuly, `99999999999999999999` → `null`, nezlomitelnou mezeru před „Kč“ a přijetí IBAN psaného malými písmeny. Řešení je doplnit spec (kap. 4.4, 4.5, 4.7), nebo testy upravit na `main`. Kód se řídí testy.
+- **Bod 8, `tests/edge-cases.test.ts` (z `main`), ř. 51–60 a 251:** komentáře a příklad „Celkem 1 400 Kč“ odkazují na „stránku Návrh“, která ve specu není. Čísla sedí s výpočtem podle kap. 1. Spec by měl příklad převzít, nebo test odkaz vypustit.
+- **Bod 8, `tests/invariants.test.ts` ř. 149–158 (z `main`):** test, že výpočet nemění vstupní objekt, spec nepožaduje. Implementace vstup nemění. Navrhuju to do specu doplnit jako invariant.
+- **Bod 8, `tests/extras.test.ts` (z této větve):** test „neplatný účet nebo neznámá osoba → null“ a symetrické zaokrouhlení záporného dílu slevy. Spec (kap. 4.6, 4.5) o tom mlčí. `null` pro neplatný účet předepisuje brief, `null` pro neznámou osobu a směr zaokrouhlení jsou moje rozhodnutí (viz níže). `breakdown` slouží jen pro zobrazení a kontrakt ho nezná, proto ho spec nepokrývá. Doporučení: doplnit do kap. 4.5 větu „u záporných částek se polovina zaokrouhluje od nuly“ a do popisu rozpadu větu „rozpad pro osobu mimo účet nebo pro neplatný účet není“. Kódem to „opravit“ nejde. Jiná volba by byla stejně neopřená.
+- **Bod 9:** fast-check nemá pevný seed, stabilita je ověřená jen opakovanými zelenými běhy. Seed se nastavuje v testech nebo konfiguraci, ne v implementaci.
+
+### Rozhodnutí tam, kde spec ani brief nic neříkají
 
 - `breakdown`: díl slevy je záporný a „polovina nahoru“ se uplatní na jeho velikost (`−roundHalfUp(D × U_o / S₀)`), tedy symetricky od nuly. Jinak by přesně −0,005 Kč dalo 0,00 Kč místo −0,01 Kč. Spec (kap. 4.5) směr u záporných čísel neurčuje.
 - `breakdown` pro osobu, která u stolu není, vrací `null` (stejně jako pro neplatný účet).
