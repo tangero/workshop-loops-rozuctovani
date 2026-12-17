@@ -17,9 +17,11 @@
   - Obrazovka 4: Bára → Anna 368,94 Kč, Cyril → Anna 393,42 Kč, „Anna platí kartou. Podíl pro informaci: 435,54 Kč“, Celkem k zaplacení 1 197,90 Kč; u obou karet vykreslený QR (SVG 260×260), payload `SPD*1.0*ACC:CZ6508000000192000145399*AM:368.94|393.42*CC:CZK*MSG:Utrata 17.12.2026`; rozpad Báry sedí na 368,94 Kč.
   - Šířka 390 px i 1280 px: žádné horizontální přetečení na žádné ze 4 obrazovek; konzole bez chyb a varování, žádné neúspěšné požadavky.
 
+- Kolo 3 review (REJECT): název položky zkracován na 40 znaků po znacích (ne UTF-16), bez `maxlength`, zkrácení i při načtení z úložiště. Ostatní nálezy (kontrakt, KONTRAKT rozhodnutí v testech, DOM háčky v tests/ui, seed fast-check) zapsány do „Rozpory po kole 3 review“ v briefu.
+
 ## Poslední běh testů
 
-Po sloučení: `npm test`: Test Files 5 passed (5), Tests 174 passed (174). Typová kontrola z CLAUDE.md: bez chyb (exit 0).
+Po opravě kola 3: `npm test`: Test Files 5 passed (5), Tests 174 passed (174). Typová kontrola z CLAUDE.md: exit 0. `grep -nE "toFixed|parseFloat" src/ui/*.js`: nic.
 
 ## Co padá a proč
 
@@ -27,8 +29,8 @@ Po sloučení: `npm test`: Test Files 5 passed (5), Tests 174 passed (174). Typo
 
 ## Další krok
 
-- Orchestrátor: reviewer, pak draft PR (nemergovat).
+- Orchestrátor: rozhodnout Rozpory kola 3 (mimo rozsah větve: spec, kontrakt, testy), znovu reviewer, pak draft PR (nemergovat).
 
 ## Pokusy o aktuální krok
 
-1 / 3 (krok hotový, opravy v UI nebyly potřeba)
+Oprava po review: 1 / 3 (zbylé nálezy nejdou opravit kódem UI, čekají na rozhodnutí)

@@ -64,3 +64,17 @@ Statická webová appka pro český trh rozdělí účet v restauraci. Jeden zap
 - **Settings:** `account` se zapíše jen když `toIban` vrátí IBAN; `payerName` se při každém uložení nastaví na jméno aktuálního plátce.
 - **Hlášky pro kódy bez textu ve specu** (NO_PEOPLE, EMPTY_NAME, INVALID_PRICE, ITEM_NO_PEOPLE, …) jsou formulované v UI (`errorText` v `src/ui/app.js`). Doslovné ze specu: duplicita jména, 4.4, sleva, Celkem pod/nad, 30 %, bez účtu, „Celý účet platí…“, „nic neplatí“, „Závazná je celková částka.“
 - **Neplatný zápis částky** (např. „12,345“) se hlásí textem z kap. 4.4 u pole a blokuje Spočítat; do `Bill` se v tu chvíli uloží 0 (cena) nebo poslední stav (sleva 0, Celkem 0) a odpovídající chyba z `computeBill` se nezobrazuje dvakrát.
+
+### Rozpory po kole 3 review (REJECT na sloučeném stromu)
+
+Opraveno kódem v `src/ui/app.js`:
+
+- **Limit 40 znaků u názvu položky (kap. 4.3):** UI zkracuje název po znacích (code points), ne po UTF-16 jednotkách; atribut `maxlength` (počítá UTF-16) odstraněn, aby šlo zadat 40 znaků i s emoji. Název delší než 40 znaků načtený z úložiště se při startu zkrátí. Kontrakt (`tests/contract.ts`) pro to chybový kód nemá, takže UI hlídá limit samo; zkrácení nemění žádnou částku.
+
+Kódem opravit nejde (týká se testů, kontraktu nebo specu, které tato větev nesmí měnit). K rozhodnutí autora specu a testů:
+
+1. **`breakdown` a `formatTipPercent` chybí v `tests/contract.ts`; `Settings` z kap. 5 v kontraktu není; chybí chybový kód pro název položky nad 40 znaků.** Kontrakt je mimo rozsah briefu. Návrh: doplnit do kontraktu i do specu (kap. 4.6 tvar rozpadu, kap. 1.4 formát procenta, kap. 5 `Settings`).
+2. **`input-output.test.ts:26,51,72-80,113` a `edge-cases.test.ts:167`** předepisují rozhodnutí označená KONTRAKT, která spec neříká (např. `cz65…` malými písmeny se přijme, „Šárka“ ≠ „Sarka“ jako duplicita). Testy se nesmí měnit; návrh: dopsat tato rozhodnutí do specu (kap. 4.2, 4.7).
+3. **`extras.test.ts:44-80`** předepisuje tvar rozpadu (`weight`, `shared`, `null` pro neplatný účet, pravidlo `Object.is(-0)`) odkazem na brief, ne na spec; **`extras.test.ts:88`** tolerance `items.length + 2` není ze specu. Návrh: tvar rozpadu a toleranci zaokrouhlení zapsat do kap. 4.6.
+4. **`tests/ui/app.test.js`** používá DOM id a třídy (`#new-name`, `#discount`, `#total`, `#account`, `.item-price`, `form.add-person`, `li.card`, `.card-head`, `.qr[data-payload]`, `aria-label="Odebrat Anna"`) a texty („Součet:“, „Bára ×2“, „Přidat položku“, „Dál“, „Zpět“), které spec nedefinuje. Jsou to háčky testů této větve na její vlastní DOM, ne požadavky na jiné implementace; orchestrátor zakázal měnit existující testy. Návrh: buď do kap. 4.1–4.6 doplnit popisky tlačítek a formát „jméno ×váha“, nebo testy přepsat na role a popisky (`getByRole`) v dalším kole se svolením.
+5. **Bod 9 (seed fast-check):** testy nečtou `FC_SEED`, chyba z vlastnostního testu proto není reprodukovatelná z logu. Oprava patří do `tests/` (mimo rozsah).

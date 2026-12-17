@@ -9,6 +9,12 @@ const MAX_ITEMS = 100;
 const MAX_NAME = 30;
 const MAX_ITEM_NAME = 40;
 
+/** Název položky zkrácený na 40 znaků (kap. 4.3), počítáno po znacích, ne po UTF-16 jednotkách. */
+function clampItemName(v) {
+  const chars = [...String(v)];
+  return chars.length > MAX_ITEM_NAME ? chars.slice(0, MAX_ITEM_NAME).join("") : String(v);
+}
+
 const MSG_AMOUNT = "Zadejte částku v korunách, třeba 59,50.";
 const MSG_DUPLICATE = "Jméno už u stolu je, přidejte třeba iniciálu.";
 const MSG_NO_IBAN = "Pro QR platbu doplňte číslo účtu plátce.";
@@ -117,7 +123,12 @@ export function createApp(root, api, storage, options = {}) {
   let settings = loadSettings();
   let bill = (() => {
     const b = read(BILL_KEY);
-    return validBill(b) ? b : newBill();
+    if (!validBill(b)) return newBill();
+    for (const it of b.items) {
+      if (typeof it.name !== "string" || !it.name.trim()) delete it.name;
+      else it.name = clampItemName(it.name);
+    }
+    return b;
   })();
 
   function save() {
@@ -618,10 +629,10 @@ export function createApp(root, api, storage, options = {}) {
           "data-key": "name-" + item.id,
           "aria-label": `Název položky ${index + 1}`,
           placeholder: "Název (nepovinný)",
-          maxlength: String(MAX_ITEM_NAME),
           value: item.name || "",
           oninput: (ev) => {
-            const v = ev.target.value.slice(0, MAX_ITEM_NAME);
+            const v = clampItemName(ev.target.value);
+            if (v !== ev.target.value) ev.target.value = v;
             if (v.trim()) item.name = v;
             else delete item.name;
             changed(false);
