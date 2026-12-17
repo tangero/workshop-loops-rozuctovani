@@ -54,4 +54,10 @@ Postupuj po krocích. Po každém kroku spusť uvedené testy a pokračuj, až k
 
 ## Rozpory
 
-- (zatím nic)
+Žádný test neodporuje specu. Rozhodnutí tam, kde spec ani brief nic neříkají:
+
+- `breakdown`: díl slevy je záporný a „polovina nahoru“ se uplatní na jeho velikost (`−roundHalfUp(D × U_o / S₀)`), tedy symetricky od nuly. Jinak by přesně −0,005 Kč dalo 0,00 Kč místo −0,01 Kč. Spec (kap. 4.5) směr u záporných čísel neurčuje.
+- `breakdown` pro osobu, která u stolu není, vrací `null` (stejně jako pro neplatný účet).
+- `formatTipPercent` se základem `≤ 0` vrací „0,0 %“ (při platném účtu nenastane, `S > 0`).
+- `computeBill`: `tip.total`, které je kladné, ale není celé číslo, hlásí `INVALID_TIP`; záporné `TOTAL_BELOW_BASE` (podle testu). Neznámý režim spropitného hlásí `INVALID_TIP`.
+- `toIban`: u IBAN `CZ…` se kromě modulo 97 kontroluje i modulo 11 předčíslí a čísla účtu uvnitř (kap. 4.7 „kontrolní součet“).

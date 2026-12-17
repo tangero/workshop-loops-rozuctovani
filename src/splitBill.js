@@ -343,3 +343,68 @@ export function computeBill(bill) {
 
   return { ok: true, subtotal, discount, base, tip, total, shares, transfers, warnings };
 }
+
+// ---------------------------------------------------------------------------
+// Pro rozhraní: rozpad podílu a procento spropitného (kap. 4.5, 4.6)
+// ---------------------------------------------------------------------------
+
+/**
+ * Zaokrouhlí nezáporný zlomek num/den na celé číslo, polovina nahoru.
+ * @param {bigint} num
+ * @param {bigint} den
+ */
+function roundHalfUp(num, den) {
+  return (2n * num + den) / (2n * den);
+}
+
+/**
+ * Rozpad podílu osoby jen pro zobrazení (kap. 4.6). Každé číslo je zaokrouhlené
+ * z přesného zlomku na haléř, polovina nahoru (kap. 4.5); dohromady nemusí dát podíl.
+ * Díl slevy je záporný: zaokrouhlí se jeho velikost a pak se přidá znaménko.
+ * @param {Bill} bill
+ * @param {string} personId
+ * @returns {{ items: Array<{ itemId: string, name?: string, weight: number, shared: boolean, amount: number }>, discount: number, tip: number } | null}
+ */
+export function breakdown(bill, personId) {
+  const result = computeBill(bill);
+  if (!result.ok) return null;
+  if (!bill.people.some((p) => p.id === personId)) return null;
+
+  const items = [];
+  for (const it of bill.items) {
+    const w = it.weights[personId];
+    if (w === undefined) continue;
+    const ws = Object.values(it.weights);
+    const sw = BigInt(ws.reduce((s, x) => s + x, 0));
+    /** @type {{ itemId: string, name?: string, weight: number, shared: boolean, amount: number }} */
+    const row = {
+      itemId: it.id,
+      weight: w,
+      shared: ws.length > 1,
+      amount: Number(roundHalfUp(BigInt(it.price) * BigInt(w), sw)),
+    };
+    if (it.name !== undefined) row.name = it.name;
+    items.push(row);
+  }
+
+  const { num, den } = exactSpend(bill);
+  const u = /** @type {bigint} */ (num.get(personId));
+  const shareDen = BigInt(result.subtotal) * den;
+  const discount = -Number(roundHalfUp(BigInt(result.discount) * u, shareDen));
+  const tip = Number(roundHalfUp(BigInt(result.tip) * u, shareDen));
+
+  return { items, discount: discount === 0 ? 0 : discount, tip };
+}
+
+/**
+ * Procento spropitného na 1 desetinné místo, polovina nahoru: „8,6 %“ (kap. 4.5).
+ * @param {number} tip T v haléřích
+ * @param {number} base S v haléřích
+ * @returns {string}
+ */
+export function formatTipPercent(tip, base) {
+  const b = BigInt(base);
+  if (b <= 0n) return `0,0${NBSP}%`;
+  const tenths = roundHalfUp(BigInt(tip) * 1000n, b);
+  return `${tenths / 10n},${tenths % 10n}${NBSP}%`;
+}
