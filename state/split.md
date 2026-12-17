@@ -6,19 +6,20 @@
 
 ## Hotovo
 
-- Krok 1: `parseAmount`, `formatCzk`, `toIban`, `spdPayload` v `src/splitBill.js`.
+- Krok 1: `parseAmount`, `formatCzk`, `toIban`, `spdPayload`.
+- Kroky 2–4: `computeBill` (kontroly vstupu se všemi chybami najednou, přesný výpočet v BigInt se společným jmenovatelem, metoda největšího zbytku, převody, `TIP_OVER_30`).
 
 ## Poslední běh testů
 
-`npx vitest run tests/input-output.test.ts`: 65 passed, 0 failed.
+`npm test`: 3 soubory, 147 passed, 0 failed.
 
 ## Co padá a proč
 
-- `tests/edge-cases.test.ts` a `tests/invariants.test.ts`: `computeBill` zatím neexistuje.
+- nic
 
 ## Další krok
 
-- Krok 2: kontroly vstupu v `computeBill`.
+- Krok 5: `breakdown` a `formatTipPercent` s testy v `tests/extras.test.ts`.
 
 ## Pokusy o aktuální krok
 

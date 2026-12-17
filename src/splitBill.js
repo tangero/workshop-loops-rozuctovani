@@ -144,3 +144,202 @@ export function spdPayload({ iban, amount, date }) {
   const yyyy = String(date.getFullYear()).padStart(4, "0");
   return `SPD*1.0*ACC:${iban}*AM:${am}*CC:CZK*MSG:Utrata ${dd}.${mm}.${yyyy}`;
 }
+
+// ---------------------------------------------------------------------------
+// Výpočet (kap. 1, 3.1, 4.2)
+// ---------------------------------------------------------------------------
+
+const MAX_PEOPLE = 30;
+const MAX_ITEMS = 100;
+const MAX_NAME = 30;
+const MAX_PRICE = 9_999_999;
+const TIP_PERCENTS = [5, 10, 15];
+
+/**
+ * @param {unknown} n
+ * @returns {n is number}
+ */
+function isSafeInt(n) {
+  return typeof n === "number" && Number.isSafeInteger(n);
+}
+
+/**
+ * @param {bigint} a
+ * @param {bigint} b
+ * @returns {bigint}
+ */
+function gcd(a, b) {
+  while (b !== 0n) [a, b] = [b, a % b];
+  return a;
+}
+
+/**
+ * Kontroly vstupu (kap. 1.8, 3.1, 4.2, 4.4). Vrací všechny chyby najednou.
+ * @param {Bill} bill
+ * @returns {BillError[]}
+ */
+function validate(bill) {
+  /** @type {BillError[]} */
+  const errors = [];
+  const people = Array.isArray(bill?.people) ? bill.people : [];
+  const items = Array.isArray(bill?.items) ? bill.items : [];
+
+  if (people.length === 0) errors.push({ code: "NO_PEOPLE" });
+  if (people.length > MAX_PEOPLE) errors.push({ code: "TOO_MANY_PEOPLE" });
+
+  const ids = new Set();
+  const names = new Set();
+  for (const p of people) {
+    const id = p?.id;
+    ids.add(id);
+    const name = typeof p?.name === "string" ? p.name.trim() : "";
+    if (name === "") {
+      errors.push({ code: "EMPTY_NAME", personId: id });
+      continue;
+    }
+    if ([...name].length > MAX_NAME) errors.push({ code: "NAME_TOO_LONG", personId: id });
+    const key = name.toLowerCase();
+    if (names.has(key)) errors.push({ code: "DUPLICATE_NAME", personId: id });
+    names.add(key);
+  }
+  if (!ids.has(bill?.payerId)) errors.push({ code: "PAYER_INVALID" });
+
+  if (items.length === 0) errors.push({ code: "NO_ITEMS" });
+  if (items.length > MAX_ITEMS) errors.push({ code: "TOO_MANY_ITEMS" });
+
+  let pricesOk = items.length > 0;
+  let subtotal = 0;
+  for (const it of items) {
+    const itemId = it?.id;
+    const price = it?.price;
+    if (!isSafeInt(price) || price < 1 || price > MAX_PRICE) {
+      errors.push({ code: "INVALID_PRICE", itemId });
+      pricesOk = false;
+    } else {
+      subtotal += price;
+    }
+    const weights = it?.weights && typeof it.weights === "object" ? it.weights : {};
+    const entries = Object.entries(weights);
+    if (entries.length === 0) errors.push({ code: "ITEM_NO_PEOPLE", itemId });
+    for (const [personId, w] of entries) {
+      if (!ids.has(personId)) errors.push({ code: "UNKNOWN_PERSON", itemId, personId });
+      if (!isSafeInt(w) || w < 1 || w > 9) errors.push({ code: "INVALID_WEIGHT", itemId, personId });
+    }
+  }
+
+  const discount = bill?.discount;
+  const discountOk = isSafeInt(discount) && discount >= 0;
+  if (!discountOk) errors.push({ code: "INVALID_DISCOUNT" });
+  if (discountOk && pricesOk && discount >= subtotal) errors.push({ code: "DISCOUNT_TOO_HIGH" });
+  const baseKnown = discountOk && pricesOk && discount < subtotal;
+  const base = subtotal - (discountOk ? discount : 0);
+
+  const tip = bill?.tip;
+  const mode = tip?.mode;
+  if (mode === "none") {
+    // nic
+  } else if (mode === "percent") {
+    if (!TIP_PERCENTS.includes(/** @type {any} */ (tip).p)) errors.push({ code: "INVALID_TIP" });
+  } else if (mode === "total") {
+    const total = /** @type {any} */ (tip).total;
+    if (typeof total !== "number" || Number.isNaN(total)) {
+      errors.push({ code: "INVALID_TIP" });
+    } else if (total < 0) {
+      errors.push({ code: "TOTAL_BELOW_BASE" });
+    } else if (!isSafeInt(total)) {
+      errors.push({ code: "INVALID_TIP" });
+    } else if (baseKnown) {
+      if (total < base) errors.push({ code: "TOTAL_BELOW_BASE" });
+      else if (total > 2 * base) errors.push({ code: "TOTAL_ABOVE_DOUBLE" });
+    }
+  } else {
+    errors.push({ code: "INVALID_TIP" });
+  }
+
+  return errors;
+}
+
+/**
+ * Přesné útraty U_o jako zlomky se společným jmenovatelem (kap. 1.2).
+ * @param {Bill} bill
+ * @returns {{ num: Map<string, bigint>, den: bigint }}
+ */
+function exactSpend(bill) {
+  let den = 1n;
+  for (const it of bill.items) {
+    const sw = BigInt(Object.values(it.weights).reduce((s, w) => s + w, 0));
+    den = (den / gcd(den, sw)) * sw;
+  }
+  /** @type {Map<string, bigint>} */
+  const num = new Map(bill.people.map((p) => [p.id, 0n]));
+  for (const it of bill.items) {
+    const sw = BigInt(Object.values(it.weights).reduce((s, w) => s + w, 0));
+    const scale = (BigInt(it.price) * den) / sw;
+    for (const [id, w] of Object.entries(it.weights)) {
+      num.set(id, /** @type {bigint} */ (num.get(id)) + scale * BigInt(w));
+    }
+  }
+  return { num, den };
+}
+
+/**
+ * Spropitné T podle režimu (kap. 1.4). Vstup už je ověřený.
+ * @param {Bill["tip"]} tip
+ * @param {number} base
+ */
+function tipAmount(tip, base) {
+  if (tip.mode === "percent") return Number((BigInt(base) * BigInt(tip.p) + 50n) / 100n);
+  if (tip.mode === "total") return tip.total - base;
+  return 0;
+}
+
+/**
+ * Spočítá podíly a převody (kap. 1.2–1.7), nebo vrátí všechny chyby (kap. 1.8).
+ * Nikdy nevyhazuje kvůli neplatnému vstupu.
+ * @param {Bill} bill
+ * @returns {ComputeResult}
+ */
+export function computeBill(bill) {
+  const errors = validate(bill);
+  if (errors.length > 0) return { ok: false, errors };
+
+  const subtotal = bill.items.reduce((s, it) => s + it.price, 0);
+  const discount = bill.discount;
+  const base = subtotal - discount;
+  const tip = tipAmount(bill.tip, base);
+  const total = base + tip;
+
+  // q_o = P × U_o / S₀; všechny q_o mají společný jmenovatel S₀ × den.
+  const { num, den } = exactSpend(bill);
+  const qDen = BigInt(subtotal) * den;
+  const P = BigInt(total);
+  const rows = bill.people.map((p, index) => {
+    const qNum = P * /** @type {bigint} */ (num.get(p.id));
+    return { id: p.id, index, floor: qNum / qDen, rest: qNum % qDen };
+  });
+
+  // Metoda největšího zbytku, při shodě pořadí v seznamu lidí (kap. 1.6, R2).
+  let r = P - rows.reduce((s, x) => s + x.floor, 0n);
+  const order = [...rows].sort((a, b) => (a.rest === b.rest ? a.index - b.index : a.rest > b.rest ? -1 : 1));
+  /** @type {Map<string, bigint>} */
+  const extra = new Map();
+  for (const row of order) {
+    if (r <= 0n) break;
+    extra.set(row.id, 1n);
+    r -= 1n;
+  }
+
+  /** @type {Share[]} */
+  const shares = rows.map((x) => ({ personId: x.id, amount: Number(x.floor + (extra.get(x.id) ?? 0n)) }));
+
+  // Převody (kap. 1.7).
+  /** @type {Transfer[]} */
+  const transfers = shares
+    .filter((s) => s.personId !== bill.payerId && s.amount > 0)
+    .map((s) => ({ from: s.personId, to: bill.payerId, amount: s.amount }));
+
+  /** @type {Warning[]} */
+  const warnings = 10 * tip > 3 * base ? ["TIP_OVER_30"] : [];
+
+  return { ok: true, subtotal, discount, base, tip, total, shares, transfers, warnings };
+}
