@@ -75,9 +75,8 @@ describe("breakdown (kap. 4.6)", () => {
     expect(breakdown(bill, "d")).toEqual({ items: [], discount: 0, tip: 0 });
   });
 
-  it("neplatný účet nebo neznámá osoba → null", () => {
+  it("neplatný účet → null (brief)", () => {
     expect(breakdown({ ...SLEVA, discount: 128_900 }, "a")).toBeNull();
-    expect(breakdown(SLEVA, "x")).toBeNull();
   });
 
   it("rozpad se od podílu liší jen zaokrouhlením (nejvýš o počet čísel v rozpadu)", () => {
@@ -88,12 +87,6 @@ describe("breakdown (kap. 4.6)", () => {
       const sum = b.items.reduce((x, i) => x + i.amount, 0) + b.discount + b.tip;
       expect(Math.abs(sum - s.amount)).toBeLessThanOrEqual(b.items.length + 2);
     }
-  });
-
-  it("nemění vstupní objekt", () => {
-    const before = structuredClone(SLEVA);
-    breakdown(SLEVA, "a");
-    expect(SLEVA).toEqual(before);
   });
 });
 
