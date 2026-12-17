@@ -19,10 +19,12 @@
 
 - `npm test` tu padá kvůli chybějícímu src/splitBill.js (očekávané, řeší sloučení).
 
+- Kouřový test v headless Chrome (390×844, kopie stromu ve scratchpadu, falešné api jako splitBill.js): všechny 4 obrazovky prošly, fokus a text v poli „Zaplatíme celkem“ zůstávají při psaní, režim Celkem ukáže „111,00 Kč · 8,6 %“, vykreslené 2 QR, žádná chyba JS.
+
 ## Další krok
 
-- Kouřový test ve skutečném prohlížeči (fake api místo splitBill.js, mimo repo).
+- Orchestrátor: sloučit s demo/splitbill, `npm test`, prohlížeč s příkladem „Sleva“ z kap. 6 (435,54 / 368,94 / 393,42 Kč), reviewer.
 
 ## Pokusy o aktuální krok
 
-1 / 3
+1 / 3 (krok hotový)

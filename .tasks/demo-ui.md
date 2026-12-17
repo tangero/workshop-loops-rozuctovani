@@ -57,4 +57,10 @@ Statická webová appka pro český trh rozdělí účet v restauraci. Jeden zap
 
 ## Rozpory
 
-- (zatím nic)
+Žádný test ani spec si neodporují. Místa, která spec neřeší a UI je rozhodlo (k potvrzení):
+
+- **Součty bez aritmetiky v UI:** `BillError` nenese částky, ale hlášky z kap. 1.4 a 1.8 potřebují S₀ a S („… (1 289,00 Kč)“) a obrazovka 2 průběžný součet. UI je nesčítá: zavolá `api.computeBill` na pomocný účet s jedním člověkem, který má váhu 1 u každé položky s platnou cenou, `tip: none`; `subtotal` = S₀, s reálnou slevou `base` = S. Kdyby logika vracela S₀/S i v `ok: false`, šlo by to zjednodušit.
+- **Ťuknutí na váhu 4–9** (nastavenou v detailu) vrátí váhu na 0, cyklus 0 → 1 → 2 → 3 → 0 zůstává.
+- **Settings:** `account` se zapíše jen když `toIban` vrátí IBAN; `payerName` se při každém uložení nastaví na jméno aktuálního plátce.
+- **Hlášky pro kódy bez textu ve specu** (NO_PEOPLE, EMPTY_NAME, INVALID_PRICE, ITEM_NO_PEOPLE, …) jsou formulované v UI (`errorText` v `src/ui/app.js`). Doslovné ze specu: duplicita jména, 4.4, sleva, Celkem pod/nad, 30 %, bez účtu, „Celý účet platí…“, „nic neplatí“, „Závazná je celková částka.“
+- **Neplatný zápis částky** (např. „12,345“) se hlásí textem z kap. 4.4 u pole a blokuje Spočítat; do `Bill` se v tu chvíli uloží 0 (cena) nebo poslední stav (sleva 0, Celkem 0) a odpovídající chyba z `computeBill` se nezobrazuje dvakrát.
