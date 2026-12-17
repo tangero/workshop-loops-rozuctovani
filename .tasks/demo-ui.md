@@ -1,0 +1,60 @@
+# Úkol: demo/ui
+
+- **Větev:** `demo/ui`
+- **Worktree:** `/Users/patrickzandl/GitHub/webinar-77/workshop-loops-rozuctovani-ui`
+- **Souběžně:** `demo/splitbill` staví `src/splitBill.js`. V této větvi neexistuje a nesmíš ji vytvářet ani napodobovat.
+
+## Kontext
+
+Statická webová appka pro český trh rozdělí účet v restauraci. Jeden zaplatí kartou, ostatní mu pošlou podíl QR platbou. Bez serveru, na jednom telefonu.
+
+- Jediný zdroj pravdy je `spec.md`, hlavně kap. 1.4 (přepínání spropitného a hlášky), 1.8 (kdy se výpočet spouští), 3.1 a 3.2 (limity 30/100), 4.1–4.8 a 5. Hlášky ber ze specu doslova.
+- Kontrakt výpočetních funkcí je v `tests/contract.ts`. Přečti ho celý.
+- Logika navíc poskytne dvě funkce (kontrakt je nezná):
+  - `breakdown(bill, personId)` → `null` nebo `{ items: [{ itemId, name?, weight, shared, amount }], discount, tip }`; `discount` je záporný, všechno v haléřích zaokrouhlené pro zobrazení.
+  - `formatTipPercent(tip, base)` → např. `"8,6 %"`.
+
+## Cíl
+
+1. `src/ui/app.js` exportuje `createApp(root, api, storage, options?)`: `root` je DOM element, `api` objekt se sedmi funkcemi výše, `storage` má `getItem`/`setItem` jako `localStorage`, `options.now` vrací `Date` (pro testy).
+2. `src/ui/main.js`: `import * as api from "../splitBill.js"`, zavolá `createApp(document.getElementById("app"), api, window.localStorage)` a zaregistruje service worker.
+3. `index.html` v kořeni: `lang="cs"`, viewport pro telefon, `<div id="app">`, `<script type="module" src="src/ui/main.js">`.
+4. `sw.js` v kořeni: po prvním načtení appka funguje offline (cache všech statických souborů).
+5. `src/ui/styles.css`: čitelné na telefonu, velké dotykové plochy.
+6. Čtyři obrazovky podle kap. 4.1, mezi nimi jde kdykoli zpět, každá změna přepočítá:
+   - **Kdo je u stolu:** jména (kap. 4.2 včetně hlášky o duplicitě), plátce, číslo účtu (kap. 4.7, předvyplněné ze `Settings`).
+   - **Co jste měli:** položky s cenou a lidmi, ťuknutí na jméno 0 → 1 → 2 → 3 → 0, detail položky pro váhy 4–9, „Všichni“, předvýběr podle kap. 4.3, průběžný součet, pole „Sleva na celý účet“ a řádek „Po slevě: …“.
+   - **Spropitné:** Bez / 5 / 10 / 15 %, pole „Zaplatíme celkem“ podle pravidel přepínání v kap. 1.4, upozornění nad 30 %, v režimu Celkem procento přes `api.formatTipPercent`.
+   - **Kdo komu pošle:** karty podle kap. 4.6 včetně rozpadu z `api.breakdown`, věty „Závazná je celková částka.“, „nic neplatí“ a „Celý účet platí {jméno}, nikdo nic neposílá.“.
+7. Částky převádí `api.parseAmount`, zobrazuje `api.formatCzk`, výsledek a chyby počítá `api.computeBill`. UI samo nic nepočítá. Při `ok: false` je Spočítat neaktivní a u problému je česká hláška.
+8. QR kód z `api.spdPayload(...)` vykresli knihovnou `qrcode-generator` (MIT) vloženou jako soubor do `src/ui/vendor/` i s licencí, žádná CDN. Text získej z `node_modules` po instalaci, nebo ho stáhni z npm registru. Když `api.toIban` vrátí `null`, místo QR zobraz přesně: „Pro QR platbu doplňte číslo účtu plátce.“
+9. `Bill` a `Settings` ulož do `storage` jako JSON, každé čtení a zápis v `try/catch`. „Nový účet“ smaže `Bill`, `Settings` nechá.
+10. Testy v `tests/ui/*.test.js` s `// @vitest-environment happy-dom` na začátku každého souboru (žádný globální vitest config). `happy-dom` přidej do `devDependencies`. V testech předávej **falešné `api`**. Pokryj:
+    - průchod všemi čtyřmi obrazovkami,
+    - chybu z `computeBill` (neaktivní Spočítat a viditelná hláška),
+    - každá částka ve výsledku končí na „Kč“,
+    - bez platného účtu text z bodu 8 a žádný QR,
+    - `storage`, jehož `getItem` a `setItem` vyhazují, appku neshodí,
+    - přepnutí na režim Celkem psaním do pole „Zaplatíme celkem“.
+
+### Pravidla
+
+- V `src/ui/` žádná aritmetika nad penězi, žádné `toFixed` ani `parseFloat`.
+- Nečti větve `origin/feature/ui` ani `origin/fix/splitbill` (vzorová řešení) a nečti `tests/helpers/oracle.ts`.
+- Měnit smíš jen `index.html`, `sw.js`, `src/ui/**`, `tests/ui/**`, `package.json`, `package-lock.json`, `state/ui.md` a tento soubor. `state/split.md` patří druhé větvi.
+- `npm test` tu padá kvůli chybějícímu `src/splitBill.js`. To je v pořádku. Spouštěj `npx vitest run tests/ui`.
+- Po každém kroku přepiš `state/ui.md`: co je hotové, reálný souhrn testů, co padá, další krok, počet pokusů.
+- Commituj průběžně. Nepushuj, nemerguj, nepracuj na `main`.
+
+## Hotovo (stop condition)
+
+1. `npx vitest run tests/ui`: 0 failed, 0 skipped, všech šest scénářů z bodu 10.
+2. `grep -nE "toFixed|parseFloat" src/ui/*.js` nic nenajde.
+3. Po sloučení s `demo/splitbill` (dělá orchestrátor) projde celý `npm test` a appka v prohlížeči projde čtyři obrazovky s příkladem „Sleva“ z kap. 6: podíly 435,54 / 368,94 / 393,42 Kč a vykreslený QR.
+4. Agent `reviewer` vrátil na sloučeném stromu `VERDICT: PASS`.
+
+**Pojistka:** když jeden krok neprojde ani po 3 pokusech, skonči, commitni, co máš, a zapiš to do `state/ui.md` a „Rozpory“.
+
+## Rozpory
+
+- (zatím nic)
